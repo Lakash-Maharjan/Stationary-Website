@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stockr - Transactions</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #181c27;
+      --surface2: #1e2335;
+      --border: #2a2f42;
+      --accent: #4f8ef7;
+      --text: #e8eaf2;
+      --muted: #7b82a0;
+      --success: #4fcf8e;
+      --danger: #f74f6a;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 22px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .title { font-size: 24px; font-weight: 700; }
+    .meta { color: var(--muted); font-size: 13px; }
+
+    .controls {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    label { color: var(--muted); font-size: 12px; margin-bottom: 4px; display: block; }
+    input {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+    }
+
+    .actions {
+      display: flex;
+      align-items: end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button, a.btn {
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      text-decoration: none;
+      font-size: 13px;
+    }
+    button:hover, a.btn:hover { border-color: var(--accent); }
+
+    #list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .tx-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .tx-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tx-id { color: var(--muted); font-size: 12px; }
+    .tx-customer { font-size: 15px; font-weight: 600; }
+    .tx-date { color: var(--muted); font-size: 12px; }
+    .tx-total { color: var(--success); font-size: 18px; font-weight: 700; }
+    .tx-actions {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 7px;
+      text-align: left;
+    }
+
+    th { background: var(--surface2); color: var(--muted); }
+    td:last-child, th:last-child { text-align: right; }
+    .no-data {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+    .error { color: var(--danger); }
+
+    @media (max-width: 768px) {
+      body { padding: 12px; }
+      .header { flex-direction: column; align-items: stretch; }
+      .header .btn { text-align: center; }
+      .controls { grid-template-columns: 1fr; }
+      .actions { align-items: stretch; }
+      .actions button { width: 100%; }
+      .tx-head { flex-direction: column; align-items: flex-start; }
+      table { font-size: 12px; }
+      th, td { padding: 6px; }
+      .tx-actions button { width: 100%; }
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">Transactions & Bills</div>
+      <div class="meta" id="summary">Loading transactions...</div>
+    </div>
+    <a href="/admin" class="btn">Back to Admin</a>
+  </div>
+
+  <div class="controls">
+    <div>
+      <label for="fromDate">From Date</label>
+      <input id="fromDate" type="date">
+    </div>
+    <div>
+      <label for="toDate">To Date</label>
+      <input id="toDate" type="date">
+    </div>
+    <div>
+      <label for="minAmount">Min Amount (Rs)</label>
+      <input id="minAmount" type="number" min="0" step="0.01" placeholder="0">
+    </div>
+    <div>
+      <label for="maxAmount">Max Amount (Rs)</label>
+      <input id="maxAmount" type="number" min="0" step="0.01" placeholder="1000">
+    </div>
+    <div>
+      <label for="searchText">Search Customer/Item</label>
+      <input id="searchText" type="text" placeholder="e.g. Ram or Classmate">
+    </div>
+    <div class="actions">
+      <button onclick="exportCSV()">Export CSV</button>
+      <button onclick="exportFilteredPDF()">Export PDF</button>
+      <button onclick="clearFilters()">Clear Filters</button>
+    </div>
+  </div>
+
+  <div id="list"></div>
+
+  <script>
+    let transactions = [];
+    let filteredTransactions = [];
+
+    function getTransactionTime(tx) {
+      const idTime = Number(tx.id);
+      if (Number.isFinite(idTime) && idTime > 0) return idTime;
+      const parsed = Date.parse(tx.date || "");
+      return Number.isNaN(parsed) ? 0 : parsed;
+    }
+
+    function fmtMoney(v) {
+      return "Rs " + Number(v || 0).toFixed(2);
+    }
+
+    function sanitize(str) {
+      const d = document.createElement("div");
+      d.textContent = String(str ?? "");
+      return d.innerHTML;
+    }
+
+    function csvSafe(val) {
+      const s = String(val ?? "").replace(/"/g, '""');
+      return `"${s}"`;
+    }
+
+    function buildInvoiceHTML(tx) {
+      let total = 0;
+      let rows = (tx.items || []).map((it, idx) => {
+        const qty = Number(it.qty || 0);
+        const price = Number(it.price || 0);
+        const lineTotal = qty * price;
+        total += lineTotal;
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td style="text-align:left">${sanitize(it.name || "Unnamed item")}</td>
+            <td>₹${price.toFixed(2)}</td>
+            <td>${qty}</td>
+            <td>₹${lineTotal.toFixed(2)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const minRows = 18;
+      const itemCount = (tx.items || []).length;
+      for (let i = itemCount; i < minRows; i++) {
+        rows += `<tr><td>${i + 1}</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>`;
+      }
+
+      return `
+        <div style="font-family:'Courier New',monospace;width:100%;max-width:600px;margin:auto;color:#000;">
+          <h2 style="text-align:center;margin:0 0 2px;letter-spacing:1px;">ABC STATIONERY SHOP</h2>
+          <p style="text-align:center;margin:2px 0;font-size:13px;">Kathmandu, Nepal &nbsp;|&nbsp; Tel: 9800000000</p>
+          <p style="text-align:center;margin:2px 0;font-size:13px;">PAN: 123456789</p>
+          <hr style="border-color:#000;margin:10px 0;">
+          <p style="margin:4px 0;font-size:13px;"><b>Customer:</b> ${sanitize(tx.customer || "Walk-in Customer")}</p>
+          <p style="margin:4px 0;font-size:13px;"><b>Date:</b> ${sanitize(tx.date || "")}</p>
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin-top:10px;">
+            <colgroup>
+              <col style="width:10%">
+              <col style="width:40%">
+              <col style="width:16%">
+              <col style="width:12%">
+              <col style="width:22%">
+            </colgroup>
+            <thead>
+              <tr>
+                <th style="border:1px solid #000;padding:5px;">S.No</th>
+                <th style="border:1px solid #000;padding:5px;text-align:left;">Item</th>
+                <th style="border:1px solid #000;padding:5px;">Rate</th>
+                <th style="border:1px solid #000;padding:5px;">Qty</th>
+                <th style="border:1px solid #000;padding:5px;">Total</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+            <tfoot>
+              <tr>
+                <td colspan="4" style="border:1px solid #000;padding:5px;text-align:right;"><b>TOTAL</b></td>
+                <td style="border:1px solid #000;padding:5px;text-align:center;"><b>₹${total.toFixed(2)}</b></td>
+              </tr>
+            </tfoot>
+          </table>
+          <p style="text-align:center;margin-top:14px;font-size:13px;">— Thank you for shopping! —</p>
+        </div>
+      `;
+    }
+
+    function printTransaction(txId) {
+      const tx = transactions.find(t => String(t.id) === String(txId));
+      if (!tx) return;
+      const pw = window.open("", "_blank");
+      if (!pw) {
+        alert("Pop-up blocked. Please allow pop-ups to print.");
+        return;
+      }
+      pw.document.write(`<!DOCTYPE html><html><head><title>Invoice ${sanitize(tx.id)}</title>
+      <style>
+        @page { size: A4; margin: 15mm; }
+        body { margin:0; background:#fff; color:#000; font-family:'Courier New',monospace; }
+        table { width:100%; border-collapse:collapse; table-layout:fixed; }
+        th, td { border:1px solid #000; padding:5px; text-align:center; vertical-align:top; }
+        th:nth-child(2), td:nth-child(2) { text-align:left; word-break:break-word; }
+      </style></head><body>${buildInvoiceHTML(tx)}</body></html>`);
+      pw.document.close();
+      setTimeout(() => {
+        let closed = false;
+        const safeClose = () => {
+          if (closed) return;
+          closed = true;
+          try { pw.close(); } catch (_) {}
+        };
+        pw.onafterprint = safeClose;
+        pw.focus();
+        pw.print();
+        setTimeout(safeClose, 1500);
+      }, 500);
+    }
+
+    async function loadTransactions() {
+      const listEl = document.getElementById("list");
+      try {
+        const res = await fetch("/api/data");
+        const data = await res.json();
+        transactions = (data.transactions || []).slice().sort((a, b) => getTransactionTime(b) - getTransactionTime(a));
+        applyFilters();
+      } catch {
+        listEl.innerHTML = '<div class="no-data error">Could not load transactions from data.json</div>';
+      }
+    }
+
+    function applyFilters() {
+      const fromDate = document.getElementById("fromDate").value;
+      const toDate = document.getElementById("toDate").value;
+      const minAmount = parseFloat(document.getElementById("minAmount").value);
+      const maxAmount = parseFloat(document.getElementById("maxAmount").value);
+      const query = document.getElementById("searchText").value.toLowerCase().trim();
+
+      const fromTs = fromDate ? new Date(fromDate + "T00:00:00").getTime() : null;
+      const toTs = toDate ? new Date(toDate + "T23:59:59").getTime() : null;
+
+      const filtered = transactions.filter(tx => {
+        const txTime = getTransactionTime(tx);
+        const txTotal = Number(tx.total || 0);
+        if (fromTs !== null && txTime < fromTs) return false;
+        if (toTs !== null && txTime > toTs) return false;
+        if (!Number.isNaN(minAmount) && txTotal < minAmount) return false;
+        if (!Number.isNaN(maxAmount) && txTotal > maxAmount) return false;
+        if (query) {
+          const customerText = String(tx.customer || "").toLowerCase();
+          const hasCustomer = customerText.includes(query);
+          const hasItem = (tx.items || []).some(it => String(it.name || "").toLowerCase().includes(query));
+          if (!hasCustomer && !hasItem) return false;
+        }
+        return true;
+      });
+
+      filteredTransactions = filtered;
+      renderTransactions(filtered);
+    }
+
+    function renderTransactions(list) {
+      const listEl = document.getElementById("list");
+      const summary = document.getElementById("summary");
+      const totalAmount = list.reduce((sum, tx) => sum + Number(tx.total || 0), 0);
+      summary.textContent = `${list.length} bill(s) | Total: ${fmtMoney(totalAmount)}`;
+
+      if (!list.length) {
+        listEl.innerHTML = '<div class="no-data">No transactions match the current filters.</div>';
+        return;
+      }
+
+      listEl.innerHTML = list.map(tx => {
+        const txItems = tx.items || [];
+        const itemRows = txItems.map((it, idx) => {
+          const qty = Number(it.qty || 0);
+          const price = Number(it.price || 0);
+          return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td>${sanitize(it.name || "Unnamed item")}</td>
+              <td>${qty}</td>
+              <td>${fmtMoney(price)}</td>
+              <td>${fmtMoney(qty * price)}</td>
+            </tr>
+          `;
+        }).join("");
+
+        return `
+          <div class="tx-card">
+            <div class="tx-head">
+              <div>
+                <div class="tx-customer">${sanitize(tx.customer || "Walk-in Customer")}</div>
+                <div class="tx-id">Bill ID: ${sanitize(tx.id || "-")}</div>
+                <div class="tx-date">${sanitize(tx.date || "No date")}</div>
+              </div>
+              <div class="tx-total">${fmtMoney(tx.total)}</div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Item</th>
+                  <th>Qty</th>
+                  <th>Rate</th>
+                  <th>Line Total</th>
+                </tr>
+              </thead>
+              <tbody>${itemRows || '<tr><td colspan="5">No items</td></tr>'}</tbody>
+            </table>
+            <div class="tx-actions">
+              <button onclick="printTransaction('${sanitize(tx.id)}')">Print This Bill</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function exportCSV() {
+      if (!filteredTransactions.length) {
+        alert("No transactions to export.");
+        return;
+      }
+
+      const lines = ["Bill ID,Date,Customer,Item,Qty,Rate,Line Total,Bill Total"];
+      filteredTransactions.forEach(tx => {
+        const txTotal = Number(tx.total || 0);
+        const items = tx.items || [];
+        if (!items.length) {
+          lines.push([
+            csvSafe(tx.id),
+            csvSafe(tx.date),
+            csvSafe(tx.customer || "Walk-in Customer"),
+            csvSafe(""),
+            csvSafe(""),
+            csvSafe(""),
+            csvSafe(""),
+            csvSafe(txTotal.toFixed(2))
+          ].join(","));
+          return;
+        }
+        items.forEach(it => {
+          const qty = Number(it.qty || 0);
+          const rate = Number(it.price || 0);
+          lines.push([
+            csvSafe(tx.id),
+            csvSafe(tx.date),
+            csvSafe(tx.customer || "Walk-in Customer"),
+            csvSafe(it.name || "Unnamed item"),
+            csvSafe(qty),
+            csvSafe(rate.toFixed(2)),
+            csvSafe((qty * rate).toFixed(2)),
+            csvSafe(txTotal.toFixed(2))
+          ].join(","));
+        });
+      });
+
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "transactions.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportFilteredPDF() {
+      if (!filteredTransactions.length) {
+        alert("No transactions to export.");
+        return;
+      }
+
+      const html = filteredTransactions.map(tx => `
+        <div style="page-break-inside:avoid;margin-bottom:22px;">
+          ${buildInvoiceHTML(tx)}
+        </div>
+      `).join("");
+
+      const container = document.createElement("div");
+      container.style.background = "#ffffff";
+      container.style.padding = "10px";
+      container.innerHTML = html;
+
+      const opt = {
+        margin: [8, 8, 8, 8],
+        filename: `transactions-${new Date().toISOString().slice(0, 10)}.pdf`,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        pagebreak: { mode: ["css", "legacy"] }
+      };
+
+      html2pdf().set(opt).from(container).save();
+    }
+
+    function clearFilters() {
+      document.getElementById("fromDate").value = "";
+      document.getElementById("toDate").value = "";
+      document.getElementById("minAmount").value = "";
+      document.getElementById("maxAmount").value = "";
+      document.getElementById("searchText").value = "";
+      applyFilters();
+    }
+
+    ["fromDate", "toDate", "minAmount", "maxAmount", "searchText"].forEach(id => {
+      document.getElementById(id).addEventListener("input", applyFilters);
+    });
+
+    loadTransactions();
+  </script>
+</body>
+</html>

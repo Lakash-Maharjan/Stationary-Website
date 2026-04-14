@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Authentication</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #181c27;
+      --border: #2a2f42;
+      --accent: #4f8ef7;
+      --text: #e8eaf2;
+      --muted: #8f96b3;
+      --danger: #f74f6a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .box {
+      width: 100%;
+      max-width: 360px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    h2 { margin-bottom: 12px; }
+    p { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input {
+      width: 100%;
+      padding: 10px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #121624;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .password-wrap {
+      position: relative;
+      margin-bottom: 10px;
+    }
+    .password-wrap input {
+      margin-bottom: 0;
+      padding-right: 88px;
+    }
+    .toggle-pass {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: auto;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #1f2537;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--accent);
+      border-radius: 7px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .err {
+      color: var(--danger);
+      font-size: 13px;
+      margin-top: 10px;
+      min-height: 18px;
+    }
+
+    @media (max-width: 480px) {
+      .box {
+        padding: 14px;
+      }
+      h2 {
+        font-size: 20px;
+      }
+      .toggle-pass {
+        padding: 6px 8px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Admin Authentication</h2>
+    <p>Enter username and password to continue to admin page.</p>
+    <label for="username">Username</label>
+    <input id="username" autocomplete="username">
+    <label for="password">Password</label>
+    <div class="password-wrap">
+      <input id="password" type="password" autocomplete="current-password">
+      <button type="button" class="toggle-pass" onclick="togglePassword()">Show</button>
+    </div>
+    <button onclick="login()">Login</button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <script>
+    function togglePassword() {
+      const passwordEl = document.getElementById("password");
+      const toggleBtn = document.querySelector(".toggle-pass");
+      const show = passwordEl.type === "password";
+      passwordEl.type = show ? "text" : "password";
+      toggleBtn.textContent = show ? "Hide" : "Show";
+    }
+
+    async function login() {
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+      const err = document.getElementById("err");
+      err.textContent = "";
+      if (!username || !password) {
+        err.textContent = "Please enter username and password.";
+        return;
+      }
+      try {
+        const res = await fetch("/api/admin-auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+        if (!res.ok) {
+          err.textContent = "Invalid username or password.";
+          return;
+        }
+        window.location.href = "/admin";
+      } catch {
+        err.textContent = "Could not connect to server.";
+      }
+    }
+
+    document.getElementById("password").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") login();
+    });
+    document.getElementById("username").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") login();
+    });
+  </script>
+</body>
+</html>

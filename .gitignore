@@ -1,0 +1,5 @@
+node_modules/
+data.json
+pass.json
+package-lock.json
+package.json

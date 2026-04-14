@@ -1,0 +1,90 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+  }
+  
+  body {
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    min-height: 100vh;
+    color: white;
+  }
+  
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 20px;
+    font-size: 28px;
+    font-weight: bold;
+  }
+  
+  /* LAYOUT */
+  .container {
+    padding: 20px;
+  }
+  
+  /* INPUTS */
+  input {
+    padding: 10px;
+    margin: 5px;
+    width: 200px;
+    border-radius: 6px;
+    border: none;
+  }
+  
+  /* BUTTONS */
+  button {
+    padding: 10px 15px;
+    margin: 5px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  
+  button:hover {
+    transform: scale(1.05);
+  }
+  
+  /* BLUE BUTTON */
+  .btn-blue {
+    background: #3498db;
+    color: white;
+  }
+  
+  /* RED BUTTON */
+  .btn-red {
+    background: #e74c3c;
+    color: white;
+  }
+  
+  /* GREEN BUTTON */
+  .btn-green {
+    background: #2ecc71;
+    color: white;
+  }
+  
+  /* GRID */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 15px;
+    margin-top: 20px;
+  }
+  
+  /* CARD */
+  .card {
+    background: rgba(255,255,255,0.1);
+    padding: 15px;
+    border-radius: 10px;
+    backdrop-filter: blur(8px);
+  }
+  
+  /* CART */
+  .cart {
+    background: white;
+    color: black;
+    padding: 15px;
+    border-radius: 10px;
+  }
